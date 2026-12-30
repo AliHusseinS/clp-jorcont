@@ -182,6 +182,8 @@
     } catch {}
   }
 
+  const RANGE_VIEWS = new Set(["overview", "ips", "top-queries", "apis", "api-errors"]);
+
   function setActiveNav(view) {
     state.view = view;
     document.querySelectorAll(".nav-item").forEach(btn => {
@@ -190,7 +192,7 @@
     closeSidebarMobile();
     const rangePills = document.getElementById("range-pills");
     if (rangePills) {
-      rangePills.classList.toggle("hidden", view !== "overview" && view !== "apis");
+      rangePills.classList.toggle("hidden", !RANGE_VIEWS.has(view));
     }
   }
 
@@ -206,18 +208,33 @@
     root.innerHTML = '<div class="skeleton-card">جاري تحميل البيانات...</div>';
     try {
       if (state.view === "overview") {
-        titleEl.textContent = "الزيارات والترافك وعناوين الـ IP";
+        titleEl.textContent = "الزيارات والترافك";
         await renderOverview(root);
+      } else if (state.view === "ips") {
+        titleEl.textContent = "سجل عناوين الـ IP والمجلات المستعلَم عنها";
+        await renderIpsView(root);
+      } else if (state.view === "top-queries") {
+        titleEl.textContent = "أكثر المجلات ودور النشر استعلاماً";
+        await renderTopQueriesView(root);
       } else if (state.view === "apis") {
-        titleEl.textContent = "استخدام جميع الـ APIs والترافك";
+        titleEl.textContent = "استخدام جميع الـ APIs";
         await renderApis(root);
+      } else if (state.view === "api-errors") {
+        titleEl.textContent = "أحدث أخطاء الـ APIs";
+        await renderApiErrorsView(root);
       } else if (state.view.startsWith("list:")) {
         const key = state.view.slice(5);
         titleEl.textContent = LIST_META[key].title;
         await renderListView(root, key);
       } else if (state.view === "security") {
-        titleEl.textContent = "الأمان والمصادقة الثنائية (2FA) وسجل التدقيق";
+        titleEl.textContent = "الأمان والمصادقة الثنائية (2FA)";
         await renderSecurityView(root);
+      } else if (state.view === "sessions") {
+        titleEl.textContent = "الجلسات النشطة";
+        await renderSessionsView(root);
+      } else if (state.view === "audit") {
+        titleEl.textContent = "سجل التدقيق الأمني والعمليات الإدارية";
+        await renderAuditView(root);
       }
     } catch (err) {
       root.innerHTML = '<div class="alert alert-err">' + esc(err.message || "تعذر تحميل العرض") + "</div>";
@@ -257,11 +274,7 @@
   }
 
   async function renderOverview(root) {
-    const [ov, ips] = await Promise.all([
-      api("/api/analytics/overview?range=" + encodeURIComponent(state.range)),
-      api("/api/analytics/ips?range=" + encodeURIComponent(state.range) + "&page=" + state.ipPage + "&q=" + encodeURIComponent(state.ipQuery))
-    ]);
-
+    const ov = await api("/api/analytics/overview?range=" + encodeURIComponent(state.range));
     const t = ov.totals || {};
     const totalTraffic = Number(t.total_req_bytes || 0) + Number(t.total_res_bytes || 0);
     const totalEvents = Number(t.total_events || 0);
@@ -282,6 +295,22 @@
           "</div>";
         }).join("");
 
+    root.innerHTML =
+      '<div class="kpi-grid">' +
+        '<div class="kpi-card"><div class="kpi-label">إجمالي الزيارات والعمليات</div><div class="kpi-val mono">' + fmtNum(totalEvents) + '</div><div class="kpi-sub">زيارات الصفحة: ' + fmtNum(t.page_visits) + "</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label">عناوين الـ IP الفريدة</div><div class="kpi-val mono">' + fmtNum(t.unique_ips) + '</div><div class="kpi-sub">من ' + fmtNum(t.unique_countries) + " دولة مختلفة</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label">عمليات فحص المجلات</div><div class="kpi-val mono">' + fmtNum(t.journal_checks) + '</div><div class="kpi-sub">نسبة توفير الكاش: ' + cachePct + "%</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label">حجم الترافك المستخدم</div><div class="kpi-val mono">' + fmtBytes(totalTraffic) + '</div><div class="kpi-sub">وارد: ' + fmtBytes(t.total_req_bytes) + " • صادر: " + fmtBytes(t.total_res_bytes) + "</div></div>" +
+      "</div>" +
+
+      '<div class="grid-2">' +
+        '<div class="card"><div class="card-head"><h2>النشاط اليومي والزيارات</h2></div>' + buildDailySvgChart(ov.daily) + "</div>" +
+        '<div class="card"><div class="card-head"><h2>توزيع الدول وحجم الترافك</h2></div>' + countriesHtml + "</div>" +
+      "</div>";
+  }
+
+  async function renderIpsView(root) {
+    const ips = await api("/api/analytics/ips?range=" + encodeURIComponent(state.range) + "&page=" + state.ipPage + "&q=" + encodeURIComponent(state.ipQuery));
     const ipRows = (ips.items || []).length === 0
       ? '<tr><td colspan="7" class="empty-cell">لا توجد زيارات مطابقة في هذه الفترة.</td></tr>'
       : (ips.items || []).map(item => {
@@ -304,27 +333,7 @@
           "</tr>";
         }).join("");
 
-    const topQHtml = (ov.topQueries || []).length === 0
-      ? '<tr><td colspan="3" class="empty-cell">لا توجد استعلامات بعد.</td></tr>'
-      : (ov.topQueries || []).map(q =>
-          '<tr><td class="text-strong">' + esc(q.title || q.query) +
-          '</td><td class="mono text-brand">' + fmtNum(q.cnt) +
-          "</td><td>" + statusPill(q.last_status) + "</td></tr>"
-        ).join("");
-
     root.innerHTML =
-      '<div class="kpi-grid">' +
-        '<div class="kpi-card"><div class="kpi-label">إجمالي الزيارات والعمليات</div><div class="kpi-val mono">' + fmtNum(totalEvents) + '</div><div class="kpi-sub">زيارات الصفحة: ' + fmtNum(t.page_visits) + "</div></div>" +
-        '<div class="kpi-card"><div class="kpi-label">عناوين الـ IP الفريدة</div><div class="kpi-val mono">' + fmtNum(t.unique_ips) + '</div><div class="kpi-sub">من ' + fmtNum(t.unique_countries) + " دولة مختلفة</div></div>" +
-        '<div class="kpi-card"><div class="kpi-label">عمليات فحص المجلات</div><div class="kpi-val mono">' + fmtNum(t.journal_checks) + '</div><div class="kpi-sub">نسبة توفير الكاش: ' + cachePct + "%</div></div>" +
-        '<div class="kpi-card"><div class="kpi-label">حجم الترافك المستخدم</div><div class="kpi-val mono">' + fmtBytes(totalTraffic) + '</div><div class="kpi-sub">وارد: ' + fmtBytes(t.total_req_bytes) + " • صادر: " + fmtBytes(t.total_res_bytes) + "</div></div>" +
-      "</div>" +
-
-      '<div class="grid-2">' +
-        '<div class="card"><div class="card-head"><h2>النشاط اليومي والزيارات</h2></div>' + buildDailySvgChart(ov.daily) + "</div>" +
-        '<div class="card"><div class="card-head"><h2>توزيع الدول وحجم الترافك</h2></div>' + countriesHtml + "</div>" +
-      "</div>" +
-
       '<div class="card">' +
         '<div class="card-head"><h2>سجل عناوين الـ IP والمجلات المستعلَم عنها</h2></div>' +
         '<div class="toolbar">' +
@@ -342,8 +351,20 @@
             '<button type="button" class="btn btn-outline btn-sm" data-ip-page="' + (ips.page + 1) + '"' + (ips.page >= ips.totalPages ? " disabled" : "") + ">التالي</button>" +
           "</div>" +
         "</div>" +
-      "</div>" +
+      "</div>";
+  }
 
+  async function renderTopQueriesView(root) {
+    const ov = await api("/api/analytics/overview?range=" + encodeURIComponent(state.range));
+    const topQHtml = (ov.topQueries || []).length === 0
+      ? '<tr><td colspan="3" class="empty-cell">لا توجد استعلامات بعد.</td></tr>'
+      : (ov.topQueries || []).map(q =>
+          '<tr><td class="text-strong">' + esc(q.title || q.query) +
+          '</td><td class="mono text-brand">' + fmtNum(q.cnt) +
+          "</td><td>" + statusPill(q.last_status) + "</td></tr>"
+        ).join("");
+
+    root.innerHTML =
       '<div class="card">' +
         '<div class="card-head"><h2>أكثر المجلات ودور النشر استعلاماً</h2></div>' +
         '<div class="table-wrap"><table><thead><tr><th>المجلة / الاستعلام</th><th style="width:140px;">عدد مرات الفحص</th><th style="width:160px;">الحالة</th></tr></thead><tbody>' + topQHtml + "</tbody></table></div>" +
@@ -416,16 +437,6 @@
           "</tr>";
         }).join("");
 
-    const errRows = (data.recentErrors || []).length === 0
-      ? '<tr><td colspan="5" class="empty-cell">لا توجد أخطاء في الـ APIs خلال الفترة المحددة.</td></tr>'
-      : (data.recentErrors || []).map(e =>
-          '<tr><td class="cell-nowrap">' + esc(fmtDate(e.created_at)) +
-          '</td><td class="mono text-strong">' + esc(e.api_name) +
-          '</td><td class="mono text-muted">' + esc(e.endpoint) +
-          '</td><td><span class="pill pill-solid mono">' + esc(e.status_code) +
-          '</span></td><td class="mono">' + fmtNum(e.duration_ms) + " ms</td></tr>"
-        ).join("");
-
     root.innerHTML =
       '<div class="kpi-grid">' +
         '<div class="kpi-card"><div class="kpi-label">إجمالي استدعاءات الـ APIs</div><div class="kpi-val mono">' + fmtNum(totalCalls) + "</div></div>" +
@@ -436,9 +447,25 @@
       '<div class="card">' +
         '<div class="card-head"><h2>استهلاك كل API بالتفصيل</h2></div>' +
         '<div class="table-wrap"><table><thead><tr><th>الـ API</th><th>عدد الاستدعاءات</th><th>نسبة النجاح</th><th>الأخطاء</th><th>متوسط الزمن</th><th>بيانات الطلب</th><th>بيانات الاستجابة</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-      "</div>" +
+      "</div>";
+  }
+
+  async function renderApiErrorsView(root) {
+    const data = await api("/api/analytics/apis?range=" + encodeURIComponent(state.range));
+    const errs = data.recentErrors || [];
+    const errRows = errs.length === 0
+      ? '<tr><td colspan="5" class="empty-cell">لا توجد أخطاء في الـ APIs خلال الفترة المحددة.</td></tr>'
+      : errs.map(e =>
+          '<tr><td class="cell-nowrap">' + esc(fmtDate(e.created_at)) +
+          '</td><td class="mono text-strong">' + esc(e.api_name) +
+          '</td><td class="mono text-muted">' + esc(e.endpoint) +
+          '</td><td><span class="pill pill-solid mono">' + esc(e.status_code) +
+          '</span></td><td class="mono">' + fmtNum(e.duration_ms) + " ms</td></tr>"
+        ).join("");
+
+    root.innerHTML =
       '<div class="card">' +
-        '<div class="card-head"><h2>أحدث أخطاء الـ APIs</h2></div>' +
+        '<div class="card-head"><h2>أحدث أخطاء الـ APIs</h2><span class="pill pill-brand mono">' + fmtNum(errs.length) + "</span></div>" +
         '<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>الـ API</th><th>المسار</th><th>HTTP</th><th>الزمن</th></tr></thead><tbody>' + errRows + "</tbody></table></div>" +
       "</div>";
   }
@@ -555,33 +582,10 @@
   }
 
   async function renderSecurityView(root) {
-    const [me, sessRes, auditRes] = await Promise.all([
-      api("/api/auth/me"),
-      api("/api/security/sessions"),
-      api("/api/security/audit?limit=60")
-    ]);
+    const me = await api("/api/auth/me");
     state.totpEnabled = !!me.totpEnabled;
     const badge2fa = document.getElementById("admin-2fa-pill");
     if (badge2fa) badge2fa.textContent = state.totpEnabled ? "2FA مفعّل" : "جلسة نشطة";
-
-    const sessRows = (sessRes.sessions || []).map(s =>
-      "<tr>" +
-        '<td><span class="ip-pill mono">' + esc(s.ip) + "</span>" + (s.isCurrent ? ' <span class="pill pill-brand">الجلسة الحالية</span>' : "") + "</td>" +
-        '<td class="cell-ellipsis">' + esc(s.userAgent || "-") + "</td>" +
-        '<td class="cell-nowrap">' + esc(fmtDate(s.createdAt)) + "</td>" +
-        '<td class="cell-nowrap">' + esc(fmtDate(s.lastSeenAt)) + "</td>" +
-      "</tr>"
-    ).join("");
-
-    const auditRows = (auditRes.logs || []).map(l =>
-      "<tr>" +
-        '<td class="cell-nowrap">' + esc(fmtDate(l.created_at)) + "</td>" +
-        '<td><span class="pill ' + (l.action.includes("fail") || l.action.includes("delete") ? "pill-solid" : "pill-brand") + '">' + esc(l.action) + "</span></td>" +
-        '<td class="mono text-muted">' + esc(l.ip) + " (" + esc(l.country) + ")</td>" +
-        '<td class="text-strong">' + esc(l.target || "-") + "</td>" +
-        '<td class="text-muted">' + esc(l.details || "-") + "</td>" +
-      "</tr>"
-    ).join("");
 
     const totpBlock = state.totpEnabled
       ? '<div class="alert">المصادقة الثنائية (Google Authenticator) مفعّلة حالياً وتحمي تسجيل الدخول.</div>' +
@@ -615,16 +619,49 @@
             '<button type="submit" class="btn btn-primary">تحديث كلمة المرور</button>' +
           "</form>" +
         "</div>" +
-      "</div>" +
+      "</div>";
+  }
 
+  async function renderSessionsView(root) {
+    const sessRes = await api("/api/security/sessions");
+    const list = sessRes.sessions || [];
+    const sessRows = list.length === 0
+      ? '<tr><td colspan="4" class="empty-cell">لا توجد جلسات نشطة.</td></tr>'
+      : list.map(s =>
+          "<tr>" +
+            '<td><span class="ip-pill mono">' + esc(s.ip) + "</span>" + (s.isCurrent ? ' <span class="pill pill-brand">الجلسة الحالية</span>' : "") + "</td>" +
+            '<td class="cell-ellipsis">' + esc(s.userAgent || "-") + "</td>" +
+            '<td class="cell-nowrap">' + esc(fmtDate(s.createdAt)) + "</td>" +
+            '<td class="cell-nowrap">' + esc(fmtDate(s.lastSeenAt)) + "</td>" +
+          "</tr>"
+        ).join("");
+
+    root.innerHTML =
       '<div class="card">' +
         '<div class="card-head">' +
           "<h2>الجلسات النشطة</h2>" +
           '<button type="button" id="btn-logout-all" class="btn btn-danger btn-sm">إنهاء جميع الجلسات</button>' +
         "</div>" +
         '<div class="table-wrap"><table><thead><tr><th>عنوان الـ IP</th><th>المتصفح</th><th>بدء الجلسة</th><th>آخر نشاط</th></tr></thead><tbody>' + sessRows + "</tbody></table></div>" +
-      "</div>" +
+      "</div>";
+  }
 
+  async function renderAuditView(root) {
+    const auditRes = await api("/api/security/audit?limit=60");
+    const logs = auditRes.logs || [];
+    const auditRows = logs.length === 0
+      ? '<tr><td colspan="5" class="empty-cell">لا توجد عمليات مسجلة بعد.</td></tr>'
+      : logs.map(l =>
+          "<tr>" +
+            '<td class="cell-nowrap">' + esc(fmtDate(l.created_at)) + "</td>" +
+            '<td><span class="pill ' + (l.action.includes("fail") || l.action.includes("delete") ? "pill-solid" : "pill-brand") + '">' + esc(l.action) + "</span></td>" +
+            '<td class="mono text-muted">' + esc(l.ip) + " (" + esc(l.country) + ")</td>" +
+            '<td class="text-strong">' + esc(l.target || "-") + "</td>" +
+            '<td class="text-muted">' + esc(l.details || "-") + "</td>" +
+          "</tr>"
+        ).join("");
+
+    root.innerHTML =
       '<div class="card">' +
         '<div class="card-head"><h2>سجل التدقيق الأمني والعمليات الإدارية</h2></div>' +
         '<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>IP / الدولة</th><th>الهدف</th><th>التفاصيل</th></tr></thead><tbody>' + auditRows + "</tbody></table></div>" +
