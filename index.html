@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';">
+  <title>لوحة التحكم المركزية | منصة فضاء الباحث العراقي</title>
+  <link rel="stylesheet" href="styles.css?v=20261230a">
+</head>
+<body class="login-body">
+
+  <main id="login-shell" class="login-card">
+    <div class="login-badge">منطقة إدارية مشفّرة ومحمية</div>
+    <h1 class="login-title">لوحة تحكم فضاء الباحث العراقي</h1>
+    <p class="login-sub">الدخول مخصص للمشرف المخوّل فقط. جميع المحاولات مسجّلة ومحمية ضد التخمين والتتبع.</p>
+    <div id="login-alert" class="alert alert-err hidden"></div>
+    <form id="login-form" autocomplete="off">
+      <div class="field">
+        <label for="username">اسم المستخدم</label>
+        <input id="username" name="username" type="text" class="input mono" required autocomplete="username" autofocus>
+      </div>
+      <div class="field">
+        <label for="password">كلمة المرور</label>
+        <input id="password" name="password" type="password" class="input mono" required autocomplete="current-password">
+      </div>
+      <div id="totp-wrap" class="field hidden">
+        <label for="totpCode">رمز المصادقة الثنائية (Google Authenticator)</label>
+        <input id="totpCode" name="totpCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 أرقام" class="input mono">
+      </div>
+      <button id="login-btn" type="submit" class="btn btn-primary btn-full">دخول آمن</button>
+    </form>
+  </main>
+
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <h1>لوحة التحكم المركزية</h1>
+        <p>منصة فضاء الباحث العراقي (معزولة)</p>
+      </div>
+
+      <div class="nav-group-label">المراقبة والتحليلات</div>
+      <button type="button" class="nav-item active" data-view="overview">
+        <span>الزيارات والترافك والـ IPs</span>
+      </button>
+      <button type="button" class="nav-item" data-view="apis">
+        <span>استخدام الـ APIs</span>
+      </button>
+
+      <div class="nav-group-label">إدارة قواعد المجلات (5 قوائم)</div>
+      <button type="button" class="nav-item" data-view="list:iasj">
+        <span>مجلات الوزارة المحلية</span>
+        <span class="nav-count" id="cnt-iasj">-</span>
+      </button>
+      <button type="button" class="nav-item" data-view="list:mohesr">
+        <span>المرفوضة (الوزارة)</span>
+        <span class="nav-count" id="cnt-mohesr">-</span>
+      </button>
+      <button type="button" class="nav-item" data-view="list:predatory">
+        <span>المرفوضة (Predatory)</span>
+        <span class="nav-count" id="cnt-predatory">-</span>
+      </button>
+      <button type="button" class="nav-item" data-view="list:beall">
+        <span>المرفوضة (Beall's List)</span>
+        <span class="nav-count" id="cnt-beall">-</span>
+      </button>
+      <button type="button" class="nav-item" data-view="list:exempt">
+        <span>المجلات المستثناة</span>
+        <span class="nav-count" id="cnt-exempt">-</span>
+      </button>
+
+      <div class="nav-group-label">الحماية والنظام</div>
+      <button type="button" class="nav-item" data-view="security">
+        <span>الأمان و 2FA وسجل التدقيق</span>
+      </button>
+
+      <div class="sidebar-footer">
+        <div id="admin-user-pill">المشرف: ...</div>
+        <button type="button" id="btn-logout" class="btn btn-danger btn-sm btn-full">تسجيل الخروج</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" id="btn-menu" class="btn btn-outline btn-sm mobile-toggle">القائمة</button>
+          <h2 id="view-title" class="topbar-title">الزيارات والترافك وعناوين الـ IP</h2>
+        </div>
+        <div class="topbar-actions">
+          <select id="global-range" class="select" aria-label="الفترة الزمنية">
+            <option value="24h">آخر 24 ساعة</option>
+            <option value="7d" selected>آخر 7 أيام</option>
+            <option value="30d">آخر 30 يوماً</option>
+            <option value="all">كل الفترات</option>
+          </select>
+          <button type="button" id="btn-refresh" class="btn btn-outline btn-sm">تحديث الآن</button>
+        </div>
+      </header>
+
+      <main id="view-root" class="content">
+        <div class="card">جاري تحميل البيانات...</div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root" class="modal-backdrop hidden"></div>
+  <div id="toast-root" class="toast hidden"></div>
+
+  <script src="admin.js?v=20261230a" defer></script>
+</body>
+</html>
