@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';">
   <title>لوحة التحكم | منصة فضاء الباحث العراقي</title>
   <link rel="icon" type="image/png" href="logo.png">
-  <link rel="stylesheet" href="styles.css?v=20261230e">
+  <link rel="stylesheet" href="styles.css?v=20261230m">
 </head>
 <body class="login-body">
 
@@ -88,6 +88,13 @@
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <span>أحدث أخطاء الـ APIs</span>
         </span>
+      </button>
+      <button type="button" class="nav-item" data-view="reports">
+        <span class="nav-item-main">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <span>بلاغات المشاكل</span>
+        </span>
+        <span class="nav-count" id="cnt-reports">0</span>
       </button>
 
       <div class="nav-group-label">قواعد بيانات المجلات</div>
@@ -194,6 +201,6 @@
   <div id="modal-root" class="modal-backdrop hidden"></div>
   <div id="toast-root" class="toast hidden"></div>
 
-  <script src="admin.js?v=20261230e" defer></script>
+  <script src="admin.js?v=20261230m" defer></script>
 </body>
 </html>

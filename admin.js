@@ -15,6 +15,11 @@
       q: "",
       sub: "all",
       status: "active"
+    },
+    reportState: {
+      page: 1,
+      q: "",
+      status: "all"
     }
   };
 
@@ -179,6 +184,10 @@
         const el = document.getElementById("cnt-" + k);
         if (el) el.textContent = fmtNum(state.summary[k]?.active || 0);
       }
+      const repEl = document.getElementById("cnt-reports");
+      if (repEl && res.reportsPending !== undefined) {
+        repEl.textContent = fmtNum(res.reportsPending || 0);
+      }
     } catch {}
   }
 
@@ -222,6 +231,9 @@
       } else if (state.view === "api-errors") {
         titleEl.textContent = "أحدث أخطاء الـ APIs";
         await renderApiErrorsView(root);
+      } else if (state.view === "reports") {
+        titleEl.textContent = "بلاغات المشاكل الواردة";
+        await renderReportsView(root);
       } else if (state.view.startsWith("list:")) {
         const key = state.view.slice(5);
         titleEl.textContent = LIST_META[key].title;
@@ -467,6 +479,101 @@
       '<div class="card">' +
         '<div class="card-head"><h2>أحدث أخطاء الـ APIs</h2><span class="pill pill-brand mono">' + fmtNum(errs.length) + "</span></div>" +
         '<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>الـ API</th><th>المسار</th><th>HTTP</th><th>الزمن</th></tr></thead><tbody>' + errRows + "</tbody></table></div>" +
+      "</div>";
+  }
+
+  async function renderReportsView(root) {
+    const rs = state.reportState;
+    const url = "/api/reports/list?status=" + encodeURIComponent(rs.status) +
+      "&q=" + encodeURIComponent(rs.q) +
+      "&page=" + rs.page + "&limit=30";
+    const data = await api(url);
+    const st = data.stats || { total: 0, pending: 0, resolved: 0, today: 0, month: 0 };
+
+    const repBadge = document.getElementById("cnt-reports");
+    if (repBadge) repBadge.textContent = fmtNum(st.pending);
+
+    const items = data.items || [];
+    const rows = items.length === 0
+      ? '<tr><td colspan="5" class="empty-cell">لا توجد بلاغات مسجلة مطابقة حالياً.</td></tr>'
+      : items.map(item => {
+          const isPub = item.entity_type === "publisher";
+          const mainName = isPub ? item.publisher_name : (item.journal_name || item.publisher_name);
+          const subPub = !isPub && item.publisher_name ? '<div class="cell-sub">دار النشر: ' + esc(item.publisher_name) + "</div>" : "";
+          const issnLine = item.issn ? '<div class="cell-sub mono">ISSN: ' + esc(item.issn) + "</div>" : "";
+          const customNote = item.custom_message ? '<div class="cell-sub">' + esc(item.custom_message) + "</div>" : "";
+          const isResolved = item.status === "resolved";
+          const code = String(item.country || "XX").toUpperCase();
+          return "<tr>" +
+            "<td>" +
+              '<div class="text-strong">' + esc(mainName) + "</div>" +
+              subPub +
+              issnLine +
+              '<div class="cell-sub"><span class="pill pill-brand">عدد بلاغات هذه ' + (isPub ? "الدار" : "المجلة") + ': <span class="mono">' + fmtNum(item.journal_report_count) + "</span></span></div>" +
+            "</td>" +
+            '<td><span class="ip-pill mono">' + esc(item.ip) + '</span><div class="cell-sub">' + esc(countryName(code)) + " (" + esc(code) + ")</div></td>" +
+            '<td><div class="text-strong">' + esc(item.issue_label) + "</div>" + customNote + "</td>" +
+            '<td class="cell-nowrap">' + esc(fmtDate(item.created_at)) + (isResolved && item.resolved_at ? '<div class="cell-sub">عولج: ' + esc(fmtDate(item.resolved_at)) + "</div>" : "") + "</td>" +
+            "<td>" +
+              '<div class="btn-row">' +
+                '<button type="button" class="btn btn-sm ' + (isResolved ? "btn-primary" : "btn-outline") + '" data-report-id="' + item.id + '" data-report-status="resolved" aria-pressed="' + (isResolved ? "true" : "false") + '">تمت المعالجة</button>' +
+                '<button type="button" class="btn btn-sm ' + (!isResolved ? "btn-primary" : "btn-outline") + '" data-report-id="' + item.id + '" data-report-status="pending" aria-pressed="' + (!isResolved ? "true" : "false") + '">لم تتم المعالجة</button>' +
+              "</div>" +
+            "</td>" +
+          "</tr>";
+        }).join("");
+
+    const byJ = data.byJournal || [];
+    const byJRows = byJ.length === 0
+      ? '<tr><td colspan="6" class="empty-cell">لا توجد بلاغات مسجلة بعد.</td></tr>'
+      : byJ.map(g =>
+          "<tr>" +
+            '<td><div class="text-strong">' + esc(g.display_name) + "</div>" + (g.entity_type !== "publisher" && g.publisher_name ? '<div class="cell-sub">' + esc(g.publisher_name) + "</div>" : "") + "</td>" +
+            '<td><span class="pill pill-brand">' + (g.entity_type === "publisher" ? "دار نشر" : "مجلة") + "</span></td>" +
+            '<td class="mono text-brand">' + fmtNum(g.report_count) + "</td>" +
+            '<td class="mono text-strong">' + fmtNum(g.pending_count) + "</td>" +
+            '<td class="mono text-muted">' + fmtNum(g.resolved_count) + "</td>" +
+            '<td class="cell-nowrap">' + esc(fmtDate(g.last_reported_at)) + "</td>" +
+          "</tr>"
+        ).join("");
+
+    root.innerHTML =
+      '<div class="kpi-grid">' +
+        '<div class="kpi-card"><div class="kpi-label">إجمالي البلاغات اليوم</div><div class="kpi-val mono">' + fmtNum(st.today) + "</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label">إجمالي البلاغات هذا الشهر</div><div class="kpi-val mono">' + fmtNum(st.month) + "</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label">لم تتم المعالجة</div><div class="kpi-val mono">' + fmtNum(st.pending) + '</div><div class="kpi-sub">إجمالي البلاغات الكلي: ' + fmtNum(st.total) + "</div></div>" +
+        '<div class="kpi-card"><div class="kpi-label">تمت المعالجة</div><div class="kpi-val mono">' + fmtNum(st.resolved) + "</div></div>" +
+      "</div>" +
+
+      '<div class="card">' +
+        '<div class="card-head"><h2>سجل البلاغات الواردة</h2></div>' +
+        '<div class="toolbar">' +
+          '<div class="input-group has-ico"><span class="input-ico">' + ICONS.search + '</span><input type="search" id="report-search-input" class="input" placeholder="ابحث باسم المجلة أو دار النشر أو IP أو المشكلة..." value="' + esc(rs.q) + '"></div>' +
+          '<div class="seg-group" role="group">' +
+            '<button type="button" class="seg-btn' + (rs.status === "all" ? " active" : "") + '" data-report-filter="all">الكل (' + fmtNum(st.total) + ")</button>" +
+            '<button type="button" class="seg-btn' + (rs.status === "pending" ? " active" : "") + '" data-report-filter="pending">لم تتم المعالجة (' + fmtNum(st.pending) + ")</button>" +
+            '<button type="button" class="seg-btn' + (rs.status === "resolved" ? " active" : "") + '" data-report-filter="resolved">تمت المعالجة (' + fmtNum(st.resolved) + ")</button>" +
+          "</div>" +
+          '<button type="button" id="btn-report-search" class="btn btn-primary btn-sm">' + ICONS.search + "<span>بحث</span></button>" +
+          (rs.q ? '<button type="button" id="btn-report-clear" class="btn btn-outline btn-sm">مسح الفلتر</button>' : "") +
+        "</div>" +
+        '<div class="table-wrap"><table><thead><tr>' +
+          "<th>المجلة / دار النشر</th><th>عنوان الـ IP</th><th>المشكلة المبلّغ عنها</th><th>التاريخ</th><th>حالة المعالجة</th>" +
+        "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+        '<div class="pager">' +
+          '<span>النتائج: <strong class="mono">' + fmtNum(data.total) + "</strong> (صفحة " + data.page + " من " + data.totalPages + ")</span>" +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn btn-outline btn-sm" data-report-page="' + (data.page - 1) + '"' + (data.page <= 1 ? " disabled" : "") + ">السابق</button>" +
+            '<button type="button" class="btn btn-outline btn-sm" data-report-page="' + (data.page + 1) + '"' + (data.page >= data.totalPages ? " disabled" : "") + ">التالي</button>" +
+          "</div>" +
+        "</div>" +
+      "</div>" +
+
+      '<div class="card">' +
+        '<div class="card-head"><h2>عدد البلاغات لكل مجلة / دار نشر</h2></div>' +
+        '<div class="table-wrap"><table><thead><tr>' +
+          "<th>المجلة / دار النشر</th><th>النوع</th><th>إجمالي البلاغات</th><th>لم تتم المعالجة</th><th>تمت المعالجة</th><th>آخر بلاغ</th>" +
+        "</tr></thead><tbody>" + byJRows + "</tbody></table></div>" +
       "</div>";
   }
 
@@ -772,6 +879,47 @@
       return;
     }
 
+    const repFilterBtn = ev.target.closest("[data-report-filter]");
+    if (repFilterBtn) {
+      state.reportState.status = repFilterBtn.getAttribute("data-report-filter") || "all";
+      state.reportState.page = 1;
+      await renderCurrentView();
+      return;
+    }
+    if (ev.target.closest("#btn-report-search")) {
+      state.reportState.q = (document.getElementById("report-search-input")?.value || "").trim();
+      state.reportState.page = 1;
+      await renderCurrentView();
+      return;
+    }
+    if (ev.target.closest("#btn-report-clear")) {
+      state.reportState.q = "";
+      state.reportState.page = 1;
+      await renderCurrentView();
+      return;
+    }
+    const repPageBtn = ev.target.closest("[data-report-page]");
+    if (repPageBtn && !repPageBtn.disabled) {
+      state.reportState.page = Math.max(1, parseInt(repPageBtn.getAttribute("data-report-page"), 10) || 1);
+      await renderCurrentView();
+      return;
+    }
+    const repStatusBtn = ev.target.closest("[data-report-id][data-report-status]");
+    if (repStatusBtn && repStatusBtn.getAttribute("aria-pressed") !== "true" && !repStatusBtn.disabled) {
+      const id = Number(repStatusBtn.getAttribute("data-report-id"));
+      const nextStatus = repStatusBtn.getAttribute("data-report-status");
+      repStatusBtn.disabled = true;
+      try {
+        const r = await api("/api/reports/status", { method: "POST", body: { id, status: nextStatus } });
+        showToast(r.message || "تم تحديث حالة البلاغ.");
+        await renderCurrentView();
+      } catch (err) {
+        showToast(err.message, true);
+        repStatusBtn.disabled = false;
+      }
+      return;
+    }
+
     const delBtn = ev.target.closest("[data-delete-id]");
     if (delBtn) {
       const id = Number(delBtn.getAttribute("data-delete-id"));
@@ -929,6 +1077,10 @@
     if (ev.key === "Enter" && ev.target.id === "list-search-input") {
       ev.preventDefault();
       document.getElementById("btn-list-search")?.click();
+    }
+    if (ev.key === "Enter" && ev.target.id === "report-search-input") {
+      ev.preventDefault();
+      document.getElementById("btn-report-search")?.click();
     }
   });
 
