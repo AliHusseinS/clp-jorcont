@@ -40,39 +40,29 @@
   const LIST_META = {
     iasj: {
       title: "مجلات الوزارة المحلية (IASJ)",
-      sub: "إدارة قائمة المجلات العراقية المحلية المعتمدة مع مزامنة فورية للمنصة",
-      desc: "جميع المجلات العراقية المعتمدة في بوابة الوزارة. الحذف أو الإضافة ينعكس لحظياً على المنظومة.",
       hasSub: false,
       isIasj: true,
       placeholder: "اسم المجلة بالعربية (مثال: مجلة جامعة الكوفة للعلوم)"
     },
     mohesr: {
       title: "المجلات المرفوضة من قبل الوزارة",
-      sub: "إدارة قوائم المجلات المزيفة والمرفوضة الصادرة عن وزارة التعليم العالي",
-      desc: "قائمة المجلات المزيفة والمرفوضة الصادرة عن وزارة التعليم العالي والبحث العلمي.",
       hasSub: false,
       placeholder: "اسم المجلة المرفوضة"
     },
     predatory: {
       title: "المجلات ودور النشر المرفوضة (Predatory)",
-      sub: "إدارة قوائم Predatory Journals & Publishers وتجاوز التحديثات السحابية",
-      desc: "جميع المجلات ودور النشر المدرجة في قوائم Predatory (تتغلب تعديلاتك هنا فوراً حتى على Google Sheets).",
       hasSub: true,
       subLabels: { journal: "مجلة مفترسة", publisher: "دار نشر مفترسة" },
       placeholder: "اسم المجلة أو دار النشر المفترسة"
     },
     beall: {
       title: "جميع المجلات ودور النشر في Beall's List",
-      sub: "إدارة قائمة بيل للمجلات المنفردة ودور النشر المفترسة",
-      desc: "قائمة بيل للمجلات المنفردة المفترسة ودور النشر المفترسة.",
       hasSub: true,
       subLabels: { journal: "مجلة منفردة", publisher: "دار نشر" },
       placeholder: "اسم المجلة أو دار النشر في قائمة بيل"
     },
     exempt: {
       title: "المجلات ودور النشر المستثناة من الفحص",
-      sub: "قائمة الاستثناءات الفورية المعتمدة 100% دون الدخول في فحص القوائم المرفوضة",
-      desc: "أي مجلة أو دار نشر أو رقم ISSN يُضاف هنا يُستثنى تلقائياً من جميع قوائم الرفض ويظهر معتمداً 100%.",
       hasSub: true,
       subLabels: { journal: "مجلة / عام", publisher: "دار نشر", issn: "رقم ISSN" },
       placeholder: "اسم المجلة أو دار النشر أو رقم ISSN (مثال: MDPI أو 2071-1050)"
@@ -222,25 +212,20 @@
   async function renderCurrentView() {
     const root = document.getElementById("view-root");
     const titleEl = document.getElementById("view-title");
-    const subEl = document.getElementById("view-subtitle");
     root.innerHTML = '<div class="skeleton-card">جاري تحميل البيانات...</div>';
     try {
       if (state.view === "overview") {
         titleEl.textContent = "الزيارات والترافك وعناوين الـ IP";
-        subEl.textContent = "مراقبة حية للزوار والدول واستهلاك البيانات والمجلات المستعلَم عنها";
         await renderOverview(root);
       } else if (state.view === "apis") {
         titleEl.textContent = "استخدام جميع الـ APIs والترافك";
-        subEl.textContent = "تتبع دقيق لاستدعاءات Scopus و Crossref و OpenAlex و DOAJ و IASJ و Google Sheets و الكاش";
         await renderApis(root);
       } else if (state.view.startsWith("list:")) {
         const key = state.view.slice(5);
         titleEl.textContent = LIST_META[key].title;
-        subEl.textContent = LIST_META[key].sub;
         await renderListView(root, key);
       } else if (state.view === "security") {
         titleEl.textContent = "الأمان والمصادقة الثنائية (2FA) وسجل التدقيق";
-        subEl.textContent = "إدارة Google Authenticator وتغيير كلمة المرور ومراجعة الجلسات والعمليات";
         await renderSecurityView(root);
       }
     } catch (err) {
@@ -347,12 +332,12 @@
       "</div>" +
 
       '<div class="grid-2">' +
-        '<div class="card"><div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.activity + '</div><div><h2>النشاط اليومي والزيارات</h2><p>عدد العمليات المسجلة يومياً عبر الموقع</p></div></div></div>' + buildDailySvgChart(ov.daily) + "</div>" +
-        '<div class="card"><div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.globe + '</div><div><h2>توزيع الدول وحجم الترافك</h2><p>أكثر الدول وصولاً واستخداماً للمنظومة</p></div></div></div>' + countriesHtml + "</div>" +
+        '<div class="card"><div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.activity + '</div><h2>النشاط اليومي والزيارات</h2></div></div>' + buildDailySvgChart(ov.daily) + "</div>" +
+        '<div class="card"><div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.globe + '</div><h2>توزيع الدول وحجم الترافك</h2></div></div>' + countriesHtml + "</div>" +
       "</div>" +
 
       '<div class="card">' +
-        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.users + '</div><div><h2>سجل عناوين الـ IP والمجلات المستعلَم عنها</h2><p>يعرض الدولة والـ IP وعدد العمليات وحجم الترافك والمجلات التي فحصها كل زائر</p></div></div></div>' +
+        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.users + '</div><h2>سجل عناوين الـ IP والمجلات المستعلَم عنها</h2></div></div>' +
         '<div class="toolbar">' +
           '<div class="input-group"><span class="input-ico">' + ICONS.search + '</span><input type="search" id="ip-search-input" class="input" placeholder="ابحث بعنوان IP أو الدولة أو اسم المجلة..." value="' + esc(state.ipQuery) + '"></div>' +
           '<button type="button" id="btn-ip-search" class="btn btn-primary btn-sm">' + ICONS.search + "<span>بحث</span></button>" +
@@ -371,7 +356,7 @@
       "</div>" +
 
       '<div class="card">' +
-        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.db + '</div><div><h2>أكثر المجلات ودور النشر استعلاماً</h2><p>المجلات الأكثر بحثاً خلال الفترة المحددة</p></div></div></div>' +
+        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.db + '</div><h2>أكثر المجلات ودور النشر استعلاماً</h2></div></div>' +
         '<div class="table-wrap"><table><thead><tr><th>المجلة / الاستعلام</th><th style="width:140px;">عدد مرات الفحص</th><th style="width:160px;">الحالة</th></tr></thead><tbody>' + topQHtml + "</tbody></table></div>" +
       "</div>";
   }
@@ -460,11 +445,11 @@
         '<div class="kpi-card tone-amber"><div class="kpi-body"><div class="kpi-label">إجمالي بيانات الـ APIs</div><div class="kpi-val mono">' + fmtBytes(totalBytes) + '</div></div><div class="kpi-ico">' + ICONS.traffic + "</div></div>" +
       "</div>" +
       '<div class="card">' +
-        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.activity + '</div><div><h2>استهلاك كل API بالتفصيل</h2><p>Scopus Direct • IPv4 Relay • Crossref • OpenAlex • DOAJ • IASJ Live • Google Sheets • Edge Cache</p></div></div></div>' +
+        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.activity + '</div><h2>استهلاك كل API بالتفصيل</h2></div></div>' +
         '<div class="table-wrap"><table><thead><tr><th>الـ API</th><th>عدد الاستدعاءات</th><th>نسبة النجاح</th><th>الأخطاء</th><th>متوسط الزمن</th><th>بيانات الطلب</th><th>بيانات الاستجابة</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
       "</div>" +
       '<div class="card">' +
-        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.alert + '</div><div><h2>أحدث أخطاء الـ APIs</h2><p>للمتابعة الفورية لأي تعثر في المزودين الخارجيين</p></div></div></div>' +
+        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.alert + '</div><h2>أحدث أخطاء الـ APIs</h2></div></div>' +
         '<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>الـ API</th><th>المسار</th><th>HTTP</th><th>الزمن</th></tr></thead><tbody>' + errRows + "</tbody></table></div>" +
       "</div>";
   }
@@ -532,7 +517,7 @@
 
       '<div class="grid-2">' +
         '<div class="card">' +
-          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.plus + '</div><div><h2>إضافة مجلة / عنصر جديد</h2><p>يُحفظ في D1 ويُطبّق لحظياً على المنظومة</p></div></div></div>' +
+          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.plus + '</div><h2>إضافة مجلة / عنصر جديد</h2></div></div>' +
           '<form id="form-single-add" data-list="' + esc(listKey) + '">' +
             addSubSelect +
             '<div class="field"><label for="add-name">الاسم</label><input id="add-name" type="text" class="input" required placeholder="' + esc(meta.placeholder) + '"></div>' +
@@ -542,7 +527,7 @@
         "</div>" +
 
         '<div class="card">' +
-          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.upload + '</div><div><h2>رفع مجلات جديدة (دفعة واحدة)</h2><p>الصق اسماً في كل سطر أو ارفع ملف TXT / CSV (حتى 1,500 سطر)</p></div></div></div>' +
+          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.upload + '</div><h2>رفع مجلات جديدة (دفعة واحدة)</h2></div></div>' +
           '<form id="form-bulk-add" data-list="' + esc(listKey) + '">' +
             bulkSubSelect +
             '<div class="field"><div class="file-drop"><span style="font-size:11.5px;font-weight:700;color:#475569;">اختر ملف نصي (.txt أو .csv) لتحميل الأسماء تلقائياً</span><input id="bulk-file" type="file" accept=".txt,.csv"></div></div>' +
@@ -554,7 +539,7 @@
 
       '<div class="card">' +
         '<div class="card-head">' +
-          '<div class="card-head-title"><div class="card-head-ico">' + ICONS.db + '</div><div><h2>' + esc(meta.title) + "</h2><p>" + esc(meta.desc) + "</p></div></div>" +
+          '<div class="card-head-title"><div class="card-head-ico">' + ICONS.db + '</div><h2>' + esc(meta.title) + "</h2></div>" +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<a class="btn btn-outline btn-sm" href="/api/lists/export?list=' + esc(listKey) + '&format=csv">' + ICONS.download + "<span>تصدير CSV</span></a>" +
             '<a class="btn btn-outline btn-sm" href="/api/lists/export?list=' + esc(listKey) + '&format=json">' + ICONS.download + "<span>تصدير JSON</span></a>" +
@@ -624,20 +609,19 @@
       '<div class="security-banner">' +
         '<div style="display:flex;align-items:center;gap:12px;">' +
           '<div class="brand-mark">' + ICONS.shield + "</div>" +
-          "<div><h3>مستوى حماية لوحة التحكم: " + (state.totpEnabled ? "أقصى حماية (2FA مفعّل)" : "حماية عالية (يُنصح بتفعيل 2FA)") + "</h3>" +
-          "<p>الجلسات محمية بـ HttpOnly Strict • تشفير PBKDF2-SHA256 • قفل تلقائي ضد التخمين • مزامنة خلفية كل 15 دقيقة</p></div>" +
+          "<h3>مستوى حماية لوحة التحكم: " + (state.totpEnabled ? "أقصى حماية (2FA مفعّل)" : "حماية عالية (يُنصح بتفعيل 2FA)") + "</h3>" +
         "</div>" +
         '<span class="pill ' + (state.totpEnabled ? "pill-green" : "pill-amber") + '"><span class="pill-dot"></span>' + (state.totpEnabled ? "2FA مفعّل" : "2FA غير مفعّل") + "</span>" +
       "</div>" +
 
       '<div class="grid-2">' +
         '<div class="card">' +
-          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.shield + '</div><div><h2>المصادقة الثنائية (Google Authenticator)</h2><p>توليد QR محلي 100% وتخزين مشفر بـ AES-256-GCM</p></div></div></div>' +
+          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.shield + '</div><h2>المصادقة الثنائية (Google Authenticator)</h2></div></div>' +
           totpBlock +
         "</div>" +
 
         '<div class="card">' +
-          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.lock + '</div><div><h2>تغيير كلمة المرور</h2><p>تشفير PBKDF2-SHA256 بـ 100,000 دورة مع إنهاء جميع الجلسات الأخرى</p></div></div></div>' +
+          '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.lock + '</div><h2>تغيير كلمة المرور</h2></div></div>' +
           '<form id="form-change-pass">' +
             '<div class="field"><label>كلمة المرور الحالية</label><input id="cp-curr" type="password" class="input mono" required></div>' +
             '<div class="field"><label>كلمة المرور الجديدة (12 حرفاً على الأقل)</label><input id="cp-new" type="password" minlength="12" class="input mono" required></div>' +
@@ -649,14 +633,14 @@
 
       '<div class="card">' +
         '<div class="card-head">' +
-          '<div class="card-head-title"><div class="card-head-ico">' + ICONS.users + '</div><div><h2>الجلسات النشطة</h2><p>الأجهزة المسجّل دخولها حالياً على لوحة التحكم</p></div></div>' +
+          '<div class="card-head-title"><div class="card-head-ico">' + ICONS.users + '</div><h2>الجلسات النشطة</h2></div>' +
           '<button type="button" id="btn-logout-all" class="btn btn-danger btn-sm">إنهاء جميع الجلسات</button>' +
         "</div>" +
         '<div class="table-wrap"><table><thead><tr><th>عنوان الـ IP</th><th>المتصفح</th><th>بدء الجلسة</th><th>آخر نشاط</th></tr></thead><tbody>' + sessRows + "</tbody></table></div>" +
       "</div>" +
 
       '<div class="card">' +
-        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.activity + '</div><div><h2>سجل التدقيق الأمني والعمليات الإدارية</h2><p>يوثّق كل محاولة دخول أو إضافة أو حذف أو مزامنة تلقائية</p></div></div></div>' +
+        '<div class="card-head"><div class="card-head-title"><div class="card-head-ico">' + ICONS.activity + '</div><h2>سجل التدقيق الأمني والعمليات الإدارية</h2></div></div>' +
         '<div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>IP / الدولة</th><th>الهدف</th><th>التفاصيل</th></tr></thead><tbody>' + auditRows + "</tbody></table></div>" +
       "</div>";
   }
